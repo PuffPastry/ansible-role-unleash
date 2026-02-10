@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2025 Manuel Zank
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+---
+- name: (Deprecation) Catch and report renamed settings
+  ansible.builtin.fail:
+    msg: >-
+      Your configuration contains a variable, which now has a different name.
+      Please change your configuration to rename the variable (`{{ item.old }}` -> `{{ item.new }}`).
+  when: 'item.old in vars'
+  with_items:
+    - { 'old': 'unleash_env_path', 'new': '<removed>' }
+    - { 'old': 'unleash_database_host', 'new': 'unleash_database_hostname' }
+    - { 'old': 'unleash_admin_password', 'new': '<removed>. Use unleash_environment_variables_extension with UNLEASH_DEFAULT_ADMIN_PASSWORD instead' }
+    - { 'old': 'unleash_admin_name', 'new': '<removed>. Use unleash_environment_variables_extension with UNLEASH_DEFAULT_ADMIN_USERNAME instead' }
+    - { 'old': 'unleash_admin_email', 'new': '<removed>' }
+    - { 'old': 'unleash_access_key_encryption', 'new': '<removed>' }
+
+- name: Fail if required unleash settings not defined
+  ansible.builtin.fail:
+    msg: >-
+      You need to define a required configuration setting (`{{ item }}`) for using this role.
+  when: "vars[item] == ''"
+  with_items:
+    - unleash_uid
+    - unleash_gid
+    - unleash_hostname
+    - unleash_database_hostname
+    - unleash_database_password

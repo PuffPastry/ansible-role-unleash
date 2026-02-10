@@ -1,0 +1,51 @@
+{#
+SPDX-FileCopyrightText: 2025 Manuel Zank
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+#}
+
+[Unit]
+Description=Unleash: Open-source feature management platform
+{% for service in unleash_systemd_required_services_list %}
+Requires={{ service }}
+After={{ service }}
+{% endfor %}
+{% for service in unleash_systemd_wanted_services_list %}
+Wants={{ service }}
+{% endfor %}
+DefaultDependencies=no
+
+[Service]
+Type=simple
+ExecStartPre=-{{ devture_systemd_docker_base_host_command_sh }} -c '{{ devture_systemd_docker_base_host_command_docker }} stop -t {{ devture_systemd_docker_base_container_stop_grace_time_seconds }} {{ unleash_identifier }} 2>/dev/null || true'
+ExecStartPre=-{{ devture_systemd_docker_base_host_command_sh }} -c '{{ devture_systemd_docker_base_host_command_docker }} rm {{ unleash_identifier }} 2>/dev/null || true'
+
+ExecStartPre={{ devture_systemd_docker_base_host_command_docker }} create \
+      --rm \
+      --name={{ unleash_identifier }} \
+      --log-driver=none \
+      --cap-drop=ALL \
+      --read-only \
+      --network={{ unleash_container_network }} \
+      {% if unleash_container_http_host_bind_port %}
+      -p {{ unleash_container_http_host_bind_port }}:{{ unleash_container_http_port }} \
+      {% endif %}
+      --env-file={{ unleash_config_path }}/env \
+      --label-file={{ unleash_config_path }}/labels \
+      --tmpfs=/tmp:rw,noexec,nosuid,size=100m \
+      {{ unleash_container_image_final }}
+
+{% for network in unleash_container_additional_networks %}
+ExecStartPre={{ devture_systemd_docker_base_host_command_docker }} network connect {{ network }} {{ unleash_identifier }}
+{% endfor %}
+
+ExecStart={{ devture_systemd_docker_base_host_command_docker }} start --attach {{ unleash_identifier }}
+
+ExecStop=-{{ devture_systemd_docker_base_host_command_sh }} -c '{{ devture_systemd_docker_base_host_command_docker }} stop -t {{ devture_systemd_docker_base_container_stop_grace_time_seconds }} {{ unleash_identifier }} 2>/dev/null || true'
+ExecStop=-{{ devture_systemd_docker_base_host_command_sh }} -c '{{ devture_systemd_docker_base_host_command_docker }} rm {{ unleash_identifier }} 2>/dev/null || true'
+Restart=always
+RestartSec=30
+SyslogIdentifier={{ unleash_identifier }}
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2025 Manuel Zank
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+---
+- name: Check existence of unleash systemd service
+  ansible.builtin.stat:
+    path: '{{ devture_systemd_docker_base_systemd_path }}/{{ unleash_identifier }}.service'
+  register: unleash_service_stat
+
+- when: unleash_service_stat.stat.exists | bool
+  block:
+    - name: Ensure unleash service is stopped
+      ansible.builtin.service:
+        name: '{{ unleash_identifier }}'
+        state: stopped
+        daemon_reload: true
+    - name: Ensure unleash service doesn't exist
+      ansible.builtin.file:
+        dest: '{{ devture_systemd_docker_base_systemd_path }}/{{ unleash_identifier }}.service'
+        state: absent
+
+    - name: Ensure unleash base path is files deleted (make sure to delete node data)
+      ansible.builtin.file:
+        path: '{{ unleash_base_path }}'
+        state: absent

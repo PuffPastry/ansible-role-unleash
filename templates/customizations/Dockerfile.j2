@@ -1,0 +1,15 @@
+{#
+SPDX-FileCopyrightText: 2025 Manuel Zank
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+#}
+
+FROM {{ unleash_container_image }}
+
+{% if unleash_container_image_customizations_packages_to_install | length > 0 %}
+USER root
+RUN apk update && apk add {{ unleash_container_image_customizations_packages_to_install | join(' ') }}
+USER "{{ unleash_uid }}"
+{% endif %}
+
+{{ unleash_container_image_customizations_dockerfile_body_custom }}

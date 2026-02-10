@@ -1,0 +1,217 @@
+# SPDX-FileCopyrightText: 2025 Manuel Zank
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+---
+# Project source code URL: https://github.com/Unleash/unleash
+
+unleash_enabled: true
+
+unleash_identifier: unleash
+unleash_base_path: '/{{ unleash_identifier }}'
+unleash_config_path: '{{ unleash_base_path }}/config'
+unleash_data_path: '{{ unleash_base_path }}/data'
+unleash_customized_container_src_path: '{{ unleash_base_path }}/customized-container-src'
+
+# renovate: datasource=docker depName=unleashorg/unleash-server versioning=semver
+unleash_version: 7.4.1
+
+unleash_uid: ''
+unleash_gid: ''
+
+# The hostname at which unleash is served.
+unleash_hostname: ''
+
+unleash_container_image: '{{ unleash_container_image_registry_prefix }}unleashorg/unleash-server:{{ unleash_container_image_tag }}'
+
+# unleash_container_image_customizations_enabled controls whether a customized unleash image will be built.
+#
+# We toggle this variable to `true` when certain features which require a custom build are enabled.
+# Feel free to toggle this to `true` yourself and specify build steps in `unleash_container_image_customizations_dockerfile_body_custom`.
+#
+# See:
+# - `roles/unleash-server/templates/customizations/Dockerfile.j2`
+# - `unleash_container_image_customizations_dockerfile_body_custom`
+# - `unleash_container_image_customized`
+# - `unleash_container_image_final`
+unleash_container_image_customizations_enabled: |
+  {{
+    (
+      unleash_container_image_customizations_packages_to_install | length > 0
+    )
+  }}
+
+# A list of packages to install in the customized unleash container image.
+# To add your own, use `unleash_container_image_customizations_packages_to_install_custom`
+unleash_container_image_customizations_packages_to_install: '{{ (unleash_container_image_customizations_packages_to_install_auto + unleash_container_image_customizations_packages_to_install_custom) | unique }}'
+unleash_container_image_customizations_packages_to_install_auto: []
+unleash_container_image_customizations_packages_to_install_custom: []
+# unleash_container_image_customizations_dockerfile_body_custom contains your custom Dockerfile steps
+# for building your customized unleash image based on the original (upstream) image (`unleash_container_image`).
+# A `FROM ...` clause is included automatically so you don't have to.
+#
+# Example:
+# unleash_container_image_customizations_dockerfile_body_custom: |
+#  RUN echo 'This is a custom step for building the customized container image for unleash.'
+#  RUN echo 'You can override unleash_container_image_customizations_dockerfile_body_custom to add your own steps.'
+#  RUN echo 'You do NOT need to include a FROM clause yourself.'
+unleash_container_image_customizations_dockerfile_body_custom: ''
+
+# unleash_container_image_customized is the name of the locally built unleash image
+# which adds various customizations on top of the original (upstream) unleash image.
+# This image will be based on the upstream `unleash_container_image` image, only if `unleash_container_image_customizations_enabled: true`.
+unleash_container_image_customized: 'localhost/unleash-server:{{ unleash_container_image_tag }}-customized'
+
+# unleash_container_image_final holds the name of the unleash image to run depending on whether or not customizations are enabled.
+unleash_container_image_final: '{{ unleash_container_image_customized if unleash_container_image_customizations_enabled else unleash_container_image }}'
+
+unleash_container_image_tag: 'v{{ unleash_version }}'
+unleash_container_image_registry_prefix: '{{ unleash_container_image_registry_prefix_upstream }}'
+unleash_container_image_registry_prefix_upstream: '{{ unleash_container_image_registry_prefix_upstream_default }}'
+unleash_container_image_registry_prefix_upstream_default: docker.io/
+unleash_container_image_force_pull: "{{ unleash_container_image.endswith(':latest') }}"
+
+# Controls whether the unleash container exposes its HTTP port (as defined by `unleash_container_http_port`).
+#
+# Takes an "<ip>:<port>" or "<port>" value (e.g. "127.0.0.1:8731"), or empty string to not expose.
+unleash_container_http_host_bind_port: ''
+
+# The base container network. It will be auto-created by this role if it doesn't exist already.
+unleash_container_network: '{{ unleash_identifier }}'
+
+# The port number in the container
+unleash_container_http_port: 4242
+
+# A list of additional container networks that the container would be connected to.
+# The role does not create these networks, so make sure they already exist.
+# Use this to expose this container to a reverse proxy, which runs in a different container network.
+unleash_container_additional_networks: '{{ unleash_container_additional_networks_auto + unleash_container_additional_networks_custom }}'
+unleash_container_additional_networks_auto: []
+unleash_container_additional_networks_custom: []
+
+# unleash_container_labels_traefik_enabled controls whether labels to assist a Traefik reverse-proxy will be attached to the container.
+# See `../templates/labels.j2` for details.
+#
+# To inject your own other container labels, see `unleash_container_labels_additional_labels`.
+unleash_container_labels_traefik_enabled: false
+unleash_container_labels_traefik_docker_network: ''
+unleash_container_labels_traefik_entrypoints: web-secure
+unleash_container_labels_traefik_priority: 0
+unleash_container_labels_traefik_tls: "{{ unleash_container_labels_traefik_entrypoints != 'web' }}"
+unleash_container_labels_traefik_tls_certResolver: default # noqa var-naming
+
+# Controls which additional headers to attach to all HTTP requests.
+# To add your own custom request headers, use `unleash_container_labels_traefik_additional_response_headers_custom`
+unleash_container_labels_traefik_additional_request_headers: '{{ unleash_container_labels_traefik_additional_request_headers_auto | combine(unleash_container_labels_traefik_additional_request_headers_custom) }}'
+unleash_container_labels_traefik_additional_request_headers_auto: {}
+unleash_container_labels_traefik_additional_request_headers_custom: {}
+
+# Controls which additional headers to attach to all HTTP responses.
+# To add your own custom response headers, use `unleash_container_labels_traefik_additional_response_headers_custom`
+unleash_container_labels_traefik_additional_response_headers: '{{ unleash_container_labels_traefik_additional_response_headers_auto | combine(unleash_container_labels_traefik_additional_response_headers_custom) }}'
+unleash_container_labels_traefik_additional_response_headers_auto: |
+  {{
+    {}
+    | combine ({'X-XSS-Protection': unleash_http_header_xss_protection} if unleash_http_header_xss_protection else {})
+    | combine ({'X-Content-Type-Options': unleash_http_header_content_type_options} if unleash_http_header_content_type_options else {})
+    | combine ({'Content-Security-Policy': unleash_http_header_content_security_policy} if unleash_http_header_content_security_policy else {})
+    | combine ({'Permission-Policy': unleash_http_header_content_permission_policy} if unleash_http_header_content_permission_policy else {})
+    | combine ({'Strict-Transport-Security': unleash_http_header_strict_transport_security} if unleash_http_header_strict_transport_security and unleash_container_labels_traefik_tls else {})
+  }}
+unleash_container_labels_traefik_additional_response_headers_custom: {}
+# unleash_container_labels_additional_labels contains a multiline string with additional labels to add to the container label file.
+# See `../templates/labels.j2` for details.
+#
+# Example:
+# unleash_container_labels_additional_labels: |
+#   my.label=1
+#   another.label="here"
+unleash_container_labels_additional_labels: ''
+
+# Specifies the value of the `X-XSS-Protection` header
+# Stops pages from loading when they detect reflected cross-site scripting (XSS) attacks.
+#
+# Learn more about it is here:
+# - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-XSS-Protection
+# - https://portswigger.net/web-security/cross-site-scripting/reflected
+unleash_http_header_xss_protection: '1; mode=block'
+
+# Specifies the value of the `X-Content-Type-Options` header.
+# See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Content-Type-Options
+unleash_http_header_content_type_options: nosniff
+
+# Specifies the value of the `Content-Security-Policy` header.
+# See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy
+unleash_http_header_content_security_policy: frame-ancestors 'self'
+
+# Specifies the value of the `Permission-Policy` header.
+# See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Permission-Policy
+unleash_http_header_content_permission_policy: "{{ 'interest-cohort=()' if unleash_floc_optout_enabled else '' }}"
+
+# Specifies the value of the `Strict-Transport-Security` header.
+# See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security
+unleash_http_header_strict_transport_security: "max-age=31536000; includeSubDomains{{ '; preload' if unleash_hsts_preload_enabled else '' }}"
+
+# Controls whether to send a "Permissions-Policy interest-cohort=();" header along with all responses
+#
+# Learn more about what it is here:
+# - https://www.eff.org/deeplinks/2021/03/googles-floc-terrible-idea
+# - https://paramdeo.com/blog/opting-your-website-out-of-googles-floc-network
+# - https://amifloced.org/
+#
+# Of course, a better solution is to just stop using browsers (like Chrome), which participate in such tracking practices.
+# See: `unleash_content_permission_policy`
+unleash_floc_optout_enabled: true
+
+# Controls if HSTS preloading is enabled
+#
+# In its strongest and recommended form, the [HSTS policy](https://www.chromium.org/hsts) includes all subdomains, and
+# indicates a willingness to be "preloaded" into browsers:
+# `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`
+# For more information visit:
+# - https://en.wikipedia.org/wiki/HTTP_Strict_Transport_Security
+# - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security
+# - https://hstspreload.org/#opt-in
+# See: `unleash_http_header_strict_transport_security`
+unleash_hsts_preload_enabled: false
+
+# List of systemd services that the unleash systemd service depends on
+unleash_systemd_required_services_list: '{{ unleash_systemd_required_services_list_default + unleash_systemd_required_services_list_auto + unleash_systemd_required_services_list_custom }}'
+unleash_systemd_required_services_list_default: '{{ [devture_systemd_docker_base_docker_service_name] if devture_systemd_docker_base_docker_service_name else [] }}'
+unleash_systemd_required_services_list_auto: []
+unleash_systemd_required_services_list_custom: []
+
+# List of systemd services that the unleash systemd service wants
+unleash_systemd_wanted_services_list: []
+
+# Database configuration
+unleash_database_hostname: ''
+unleash_database_port: 5432
+unleash_database_name: unleash
+unleash_database_username: unleash
+unleash_database_password: ''
+unleash_database_ssl: false
+
+# The log level for the Unleash server (error, warn, info, debug)
+unleash_log_level: warn
+
+# Initial admin API tokens (comma-separated) to create on first start.
+# Format: project:environment.token-name
+# Example: '*:*.my-admin-token'
+unleash_init_admin_api_tokens: ''
+
+# Initial frontend API tokens (comma-separated) to create on first start.
+unleash_init_frontend_api_tokens: ''
+
+# Initial client API tokens (comma-separated) to create on first start.
+unleash_init_client_api_tokens: ''
+
+# Additional environment variables to pass to the unleash container.
+# You can use this to further influence the default configuration.
+#
+# Example:
+# unleash_environment_variables_extension: |
+#   UNLEASH_DEFAULT_ADMIN_USERNAME=admin
+#   UNLEASH_DEFAULT_ADMIN_PASSWORD=some-password
+#   INIT_BACKEND_API_TOKENS=*:*.some-token
+unleash_environment_variables_extension: ''
