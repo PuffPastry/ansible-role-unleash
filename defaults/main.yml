@@ -13,7 +13,7 @@ unleash_config_path: '{{ unleash_base_path }}/config'
 unleash_data_path: '{{ unleash_base_path }}/data'
 unleash_customized_container_src_path: '{{ unleash_base_path }}/customized-container-src'
 
-# renovate: datasource=docker depName=unleashorg/unleash-server versioning=semver
+# renovate: datasource=docker depName=unleashorg/unleash versioning=semver
 unleash_version: 7.4.1
 
 unleash_uid: ''
@@ -22,7 +22,7 @@ unleash_gid: ''
 # The hostname at which unleash is served.
 unleash_hostname: ''
 
-unleash_container_image: '{{ unleash_container_image_registry_prefix }}unleashorg/unleash-server:{{ unleash_container_image_tag }}'
+unleash_container_image: '{{ unleash_container_image_registry_prefix }}unleashorg/unleash:{{ unleash_container_image_tag }}'
 
 # unleash_container_image_customizations_enabled controls whether a customized unleash image will be built.
 #
@@ -65,7 +65,7 @@ unleash_container_image_customized: 'localhost/unleash-server:{{ unleash_contain
 # unleash_container_image_final holds the name of the unleash image to run depending on whether or not customizations are enabled.
 unleash_container_image_final: '{{ unleash_container_image_customized if unleash_container_image_customizations_enabled else unleash_container_image }}'
 
-unleash_container_image_tag: 'v{{ unleash_version }}'
+unleash_container_image_tag: '{{ unleash_version }}'
 unleash_container_image_registry_prefix: '{{ unleash_container_image_registry_prefix_upstream }}'
 unleash_container_image_registry_prefix_upstream: '{{ unleash_container_image_registry_prefix_upstream_default }}'
 unleash_container_image_registry_prefix_upstream_default: docker.io/
